@@ -2,6 +2,7 @@
 import asyncio
 import functools
 import os
+import shlex
 import subprocess
 import sys
 import threading
@@ -12,7 +13,7 @@ from mcp.server.fastmcp import FastMCP, Context
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from . import events, registry, tasks, tmux, watch
+from . import events, plugin_monitor, registry, tasks, tmux, watch
 from .codec import (
     generate_marker,
     generate_task_id_and_marker,
@@ -530,6 +531,16 @@ def listen(ctx: Context) -> str:
         return f"[running] the event stream is already being watched; do not start it again.\nscript: {path}"
     pending = events.unread()
     note = f" {pending} event(s) are already waiting and print at once." if pending else ""
+    if "claude" in ctx.session.client_params.clientInfo.name.casefold() and plugin_monitor.hand_over(shlex.quote(path)):
+        return (
+            f"script: {path}\n"
+            "The tmux-injector plugin's monitor now runs the script for this session and turns each "
+            "event into a notification, for as long as the session lasts. Do not start it "
+            f"yourself, and end the turn.{note}\n"
+            "On [done], read task_output(task_id); handle other events as reported. "
+            "Do not resend the task command. If the stream reports that the server exited, call "
+            "listen() on the new server.\n"
+        )
     return (
         f"script: {path}\n"
         f"{_wait_method(ctx)}{note}\n"

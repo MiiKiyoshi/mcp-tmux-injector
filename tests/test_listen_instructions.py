@@ -103,3 +103,50 @@ def test_queue_before_ack(tmp_path, monkeypatch):
     finally:
         os.killpg(process.pid, signal.SIGTERM)
         process.wait(timeout=5)
+
+
+def test_listen_hands_the_waiter_to_the_plugin_monitor(tmp_path, monkeypatch):
+    """In a session the plugin's monitor serves, listen() hands it the waiter and tells the
+    agent not to start one, and an event already waiting comes out of the monitor."""
+    import shlex
+    from pathlib import Path
+
+    from mcp_tmux_injector import plugin_monitor
+
+    for name, suffix in (("EVENT_FILE", "log"), ("ACK_FILE", "ack"),
+                         ("WAITER_FILE", "waiter"), ("SCRIPT_FILE", "sh")):
+        monkeypatch.setattr(events, name, tmp_path / f"events.{suffix}")
+    events.EVENT_FILE.write_text("[done] task t1\n")
+    events.ACK_FILE.write_text("0\n")
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(plugin_monitor, "DIRECTORY", cache / "mcp-tmux-injector" / "monitor")
+    session = subprocess.Popen(["sleep", "60"])
+    monkeypatch.setattr(plugin_monitor, "claude_pid", lambda: session.pid)
+    monitor = subprocess.Popen(
+        ["sh", str(Path(__file__).parents[1] / "plugin" / "monitors" / "events.sh"), str(session.pid)],
+        stdout=subprocess.PIPE, text=True, env={**os.environ, "XDG_CACHE_HOME": str(cache)})
+    try:
+        record = plugin_monitor.DIRECTORY / f"{session.pid}.monitor"
+        deadline = time.monotonic() + 5
+        while not record.exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert int(record.read_text()) == monitor.pid
+        context = SimpleNamespace(session=SimpleNamespace(client_params=SimpleNamespace(
+            clientInfo=SimpleNamespace(name="claude-code"))))
+        monkeypatch.setattr(server.mcp, "get_context", lambda: context)
+        text = asyncio.run(server.mcp.call_tool("listen", {}))[0][0].text
+        assert "plugin's monitor now runs the script" in text
+        assert "Monitor(" not in text and "Otherwise stop it" not in text
+        handed = (plugin_monitor.DIRECTORY / f"{session.pid}.command").read_text().splitlines()
+        assert handed[1] == shlex.quote(str(events.SCRIPT_FILE))
+        assert monitor.stdout.readline() == "[done] task t1\n"
+        # The session ending ends the monitor, its waiter, and its record.
+        session.kill()
+        session.wait()
+        monitor.wait(timeout=10)
+        assert not record.exists()
+    finally:
+        for process in (session, monitor):
+            if process.poll() is None:
+                process.kill()
+                process.wait()

@@ -1,0 +1,7 @@
+[
+  {
+    "name": "events",
+    "command": "sh \"${CLAUDE_PLUGIN_ROOT}/monitors/events.sh\"",
+    "description": "tmux-injector events"
+  }
+]

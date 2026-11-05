@@ -14,7 +14,8 @@ install after the user agrees. On a machine that already has it, the same steps 
   Note whether it already holds a checkout.
 - Agents: `command -v claude` and `command -v codex`. Register with each one found.
 - Existing registration: `claude mcp get tmux-injector`, `codex mcp get tmux-injector`. Note
-  a command that differs from the one below.
+  a command that differs from the one below. `claude plugin list` shows whether the
+  `tmux-injector` plugin is already installed, in which case its install below is skipped.
 
 ## 2. Confirm
 
@@ -40,6 +41,14 @@ Remove a registration the user agreed to replace (`claude mcp remove --scope use
     codex mcp add tmux-injector -- "$DIR/.venv/bin/mcp-tmux-injector"
 
 Pass no PATH. The panes it opens must see the user's own PATH.
+
+For Claude Code, also install the plugin from the checkout. Its monitor runs the event waiter
+`listen()` hands it for the rest of the session, so task and pattern events reach the agent
+with no watch to start again. It loads from the checkout in place, so an update of the
+checkout updates it.
+
+    claude plugin marketplace add "$DIR"
+    claude plugin install tmux-injector@mcp-tmux-injector
 
 ## 5. Tell the user
 

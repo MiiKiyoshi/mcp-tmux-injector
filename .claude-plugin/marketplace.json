@@ -1,0 +1,11 @@
+{
+  "name": "mcp-tmux-injector",
+  "owner": {"name": "MiiKiyoshi"},
+  "plugins": [
+    {
+      "name": "tmux-injector",
+      "source": "./plugin",
+      "description": "Runs the tmux-injector event waiter for the whole session, so events reach the agent with no watch to restart"
+    }
+  ]
+}

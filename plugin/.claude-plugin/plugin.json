@@ -1,0 +1,5 @@
+{
+  "name": "tmux-injector",
+  "description": "Runs the tmux-injector event waiter for the whole session, so events reach the agent with no watch to restart",
+  "author": {"name": "MiiKiyoshi"}
+}
